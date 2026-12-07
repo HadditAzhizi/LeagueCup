@@ -10,6 +10,18 @@ export const viewport = {
 export const metadata = {
   title: 'LeagueCup — Manajemen Liga & Cup Sepak Bola',
   description: 'Buat dan kelola kompetisi liga dan cup sepak bola.',
+  openGraph: {
+    title: 'LeagueCup — Manajemen Liga & Cup Sepak Bola',
+    description: 'Buat dan kelola kompetisi liga dan cup sepak bola.',
+    type: 'website',
+    siteName: 'LeagueCup',
+    locale: 'id_ID',
+  },
+  twitter: {
+    card: 'summary',
+    title: 'LeagueCup — Manajemen Liga & Cup Sepak Bola',
+    description: 'Buat dan kelola kompetisi liga dan cup sepak bola.',
+  },
 };
 
 export default function RootLayout({ children }) {

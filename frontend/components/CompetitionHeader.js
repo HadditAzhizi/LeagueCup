@@ -1,14 +1,81 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-/** Title block with inline rename and delete for a league or cup. */
-export default function CompetitionHeader({ kind, item, subtitle, onSave, onDelete }) {
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand when Clipboard API is blocked.
+    }
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } finally {
+    ta.remove();
+  }
+  return ok;
+}
+
+/** Title block with share URL, inline rename, and delete for a league or cup. */
+export default function CompetitionHeader({ kind, item, subtitle, share, onSave, onDelete }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(item.name);
   const [season, setSeason] = useState(item.season);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [canShare, setCanShare] = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    setCanShare(typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  function markCopied() {
+    setCopied(true);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setCopied(false), 2500);
+  }
+
+  async function handleCopyUrl() {
+    setError('');
+    try {
+      const ok = await copyText(window.location.href);
+      if (!ok) throw new Error('Browser tidak mengizinkan salin otomatis.');
+      markCopied();
+    } catch (err) {
+      setError(`Gagal menyalin URL: ${err.message}`);
+    }
+  }
+
+  async function handleShareUrl() {
+    setError('');
+    const url = window.location.href;
+    try {
+      await navigator.share({
+        title: share?.title || item.name,
+        text: share?.text || subtitle,
+        url,
+      });
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      await handleCopyUrl();
+    }
+  }
 
   async function save(e) {
     e.preventDefault();
@@ -75,8 +142,35 @@ export default function CompetitionHeader({ kind, item, subtitle, onSave, onDele
           </div>
         </div>
         <div className="btn-row">
-          <button className="btn sm" onClick={() => setEditing(true)} disabled={busy}>✏️ Ubah</button>
-          <button className="btn sm danger" onClick={remove} disabled={busy}>🗑 Hapus</button>
+          <button
+            type="button"
+            className={`btn sm${copied ? ' copied' : ''}`}
+            onClick={handleCopyUrl}
+            disabled={busy}
+            title="Salin tautan ke clipboard"
+          >
+            {copied ? '✓ URL disalin' : '🔗 Salin URL'}
+          </button>
+          {canShare && (
+            <button
+              type="button"
+              className="btn sm"
+              onClick={handleShareUrl}
+              disabled={busy}
+              title="Bagikan tautan"
+            >
+              📤 Bagikan URL
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => { setName(item.name); setSeason(item.season); setEditing(true); }}
+            disabled={busy}
+          >
+            ✏️ Ubah
+          </button>
+          <button type="button" className="btn sm danger" onClick={remove} disabled={busy}>🗑 Hapus</button>
         </div>
       </div>
     </>
